@@ -1,63 +1,70 @@
 import prisma from "../prisma.js";
 
-export async function registerUser(req, res) {
-  const { id, email, regNum, name } = req.body;
+// 1. REGISTER USER
+export const registerUser = async (req, res) => {
+  const { email, name, regNo } = req.body;
 
   // Basic Validation
-  if (!id || !email || !regNum) {
+  if (!email || !regNo) {
     return res.status(400).json({
-      error: "User ID, Email, and Registration Number are required",
+      error: "Email and Registration Number are required",
     });
   }
 
   try {
     const newUser = await prisma.user.create({
       data: {
-        id,      // Manually provided ID (e.g., from Firebase)
-        email,
-        regNum,
-        name,    // Optional field
+        email,    // Acts as @id
+        name,
+        regNo,
+        // hasTeam and isTeamLeader default to false in schema
       },
     });
 
     res.status(201).json(newUser);
   } catch (error) {
-    // P2002 is the Prisma error code for unique constraint violations
+    // Handle Unique Constraint (P2002) for email or regNo
     if (error.code === 'P2002') {
-      const field = error.meta?.target;
-      res.status(400).json({ 
-        error: `A user with this ${field} already exists.` 
-      });
+      res.status(400).json({ error: "User with this email or Reg No already exists" });
     } else {
-      console.error(error);
-      res.status(500).json({ error: "Failed to register user" });
+      res.status(500).json({ error: "Registration failed" });
     }
   }
-}
-export async function getUserProfile(req, res) {
-  const { id } = req.params;
+};
+
+// 2. GET USER PROFILE
+export const getUserProfile = async (req, res) => {
+  const email = req.user.email; // Verified from auth middleware
 
   try {
     const user = await prisma.user.findUnique({
-      where: { id },
+      where: { email },
       include: {
-        // Fetches the team details where the user is a member
-        team: {
-          include: {
-            submissions: true // Also shows if their team has made a submission
-          }
-        },
-        // Fetches the array of teams this user leads
+        // Since we are using an array of strings for teamMembers,
+        // we check the teamsLed relation or manually find the team
         teamsLed: true 
-      },
+      }
     });
 
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
 
-    res.json(user);
+    // If they have a team but aren't the leader, we find the team by member array
+    let teamData = null;
+    if (user.hasTeam) {
+      teamData = await prisma.team.findFirst({
+        where: {
+          teamMembers: { has: email }
+        }
+      });
+    }
+
+    res.json({
+      ...user,
+      currentTeam: teamData
+    });
   } catch (error) {
     res.status(500).json({ error: "Error fetching profile" });
   }
-}
+};

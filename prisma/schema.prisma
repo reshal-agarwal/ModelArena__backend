@@ -11,6 +11,7 @@ datasource db {
 model User {
   email     String   @unique
   regNum    String   @unique
+
   name      String?
   createdAt DateTime @default(now())
   teamId    String?  

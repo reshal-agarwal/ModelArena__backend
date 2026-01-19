@@ -1,25 +1,12 @@
-import { Router } from "express";
-import prisma from "../prisma.js";
+import express from "express";
+import { registerUser, getUserProfile } from "../controllers/user.controllers.js";
 
-const router = Router();
+const router = express.Router();
 
-router.post("/", async (req, res) => {
-  const { email, name } = req.body;
+// POST /api/users/register
+router.post("/register", registerUser);
 
-  if (!email) {
-    return res.status(400).json({ error: "Email is required" });
-  }
-
-  const user = await prisma.user.create({
-    data: { email, name },
-  });
-
-  res.json(user);
-});
-
-router.get("/", async (_req, res) => {
-  const users = await prisma.user.findMany();
-  res.json(users);
-});
+// GET /api/users/:id
+router.get("/:id", getUserProfile);
 
 export default router;
